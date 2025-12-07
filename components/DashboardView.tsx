@@ -11,10 +11,9 @@ interface DashboardViewProps {
   insightLoading: boolean;
 }
 
-// Mini Chart Component specifically for the dashboard cards
+// Mini Chart Component
 const MiniBarChart: React.FC<{ data: number[], colorClass: string }> = ({ data, colorClass }) => {
   const max = Math.max(...data, 1);
-  
   return (
     <div className="flex items-end justify-between h-12 w-full gap-[2px] mt-4">
       {data.map((value, i) => (
@@ -22,7 +21,7 @@ const MiniBarChart: React.FC<{ data: number[], colorClass: string }> = ({ data, 
           key={i} 
           className={`w-full rounded-full opacity-80 ${value > 0 ? colorClass : 'bg-neutral-800/50'}`}
           style={{ 
-            height: `${Math.max((value / max) * 100, 10)}%`, // Minimum height for visibility
+            height: `${Math.max((value / max) * 100, 10)}%`,
             transition: 'height 0.5s ease-in-out'
           }} 
         />
@@ -33,52 +32,28 @@ const MiniBarChart: React.FC<{ data: number[], colorClass: string }> = ({ data, 
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, onRequestInsight, insightLoading }) => {
   
-  // --- CALCULATE PERFORMANCE SCORE (0-100) ---
-  const stepScore = Math.min(data.fitness.steps / data.fitness.stepsGoal, 1);
-  const calScore = Math.min(data.fitness.calories / data.fitness.caloriesGoal, 1);
-  const sleepScore = Math.min(data.fitness.sleepHours / data.fitness.sleepGoal, 1);
-  
-  // Weighted average: Sleep is foundation (40%), Steps (30%), Calories (30%)
-  const rawScore = (sleepScore * 0.4) + (stepScore * 0.3) + (calScore * 0.3);
-  const performancePct = Math.round(rawScore * 100);
+  // Logic is now handled in services/api.ts and passed via data.computed
+  const { performanceScore, bioState, bioStateColor, bioGradient } = data.computed;
 
-  // --- DETERMINE BIO-STATE ---
-  let bioState = "Balanced";
-  let bioStateColor = "text-blue-400";
-  let bioGradient = { start: "#3b82f6", end: "#8b5cf6" }; // Blue -> Purple
+  // Icon Logic
   let BioIcon = Activity;
+  if (bioState === "High Stress") BioIcon = Zap;
+  else if (bioState === "Recovery Mode") BioIcon = Battery;
+  else if (bioState === "Peak Flow") BioIcon = Zap;
 
-  if (data.fitness.hrv < 45) {
-      bioState = "High Stress";
-      bioStateColor = "text-orange-500";
-      bioGradient = { start: "#f97316", end: "#ef4444" }; // Orange -> Red
-      BioIcon = Zap;
-  } else if (data.fitness.sleepHours < 6) {
-      bioState = "Recovery Mode";
-      bioStateColor = "text-yellow-400";
-      bioGradient = { start: "#eab308", end: "#f59e0b" }; // Yellow -> Amber
-      BioIcon = Battery;
-  } else if (performancePct > 80 && data.fitness.hrv > 55) {
-      bioState = "Peak Flow";
-      bioStateColor = "text-emerald-400";
-      bioGradient = { start: "#10b981", end: "#34d399" }; // Emerald -> Teal
-      BioIcon = Zap;
-  }
-
-  // Date formatting: "SATURDAY, 6 DEC"
+  // Date formatting
   const today = new Date();
   const dateString = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).toUpperCase();
 
   return (
     <div className="space-y-6 animate-in fade-in duration-700 pb-10">
-      {/* Header - Personalized */}
+      {/* Header */}
       <header className="flex justify-between items-start pt-2">
         <div>
           <div className="text-xs font-bold text-neutral-500 tracking-widest mb-0.5 font-mono">{dateString}</div>
           <h1 className="text-4xl font-bold text-white tracking-tight">{data.user.name}</h1>
         </div>
         
-        {/* User Avatar / Profile */}
         <div className="w-9 h-9 rounded-full bg-neutral-800 border border-neutral-700 overflow-hidden ring-2 ring-black">
              <div className="w-full h-full flex items-center justify-center bg-gradient-to-tr from-neutral-700 to-neutral-600 text-xs font-bold text-white">
                 {data.user.name.charAt(0)}
@@ -86,7 +61,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, 
         </div>
       </header>
 
-      {/* Hero: Overall Performance & Consciousness State */}
+      {/* Hero: Overall Performance */}
       <Card className="bg-core-card relative overflow-visible border-none shadow-2xl shadow-black/50">
         <div className="flex flex-col">
             <div className="flex justify-between items-center mb-4">
@@ -98,12 +73,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, 
             
             <div className="flex flex-row items-center justify-between">
                  <div className="relative">
-                     {/* Glow effect behind the ring */}
                      <div className="absolute inset-0 bg-current opacity-20 blur-xl rounded-full" style={{ color: bioGradient.start }}></div>
                      <ProgressRing 
                         radius={70} 
                         stroke={12} 
-                        progress={performancePct} 
+                        progress={performanceScore} 
                         gradientStart={bioGradient.start}
                         gradientEnd={bioGradient.end}
                         icon={<BioIcon className={`w-8 h-8 ${bioStateColor}`} />}
@@ -113,7 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, 
                  <div className="flex-1 ml-8 flex flex-col justify-center">
                     <div className="text-sm font-medium text-neutral-400 mb-1">System Efficiency</div>
                     <div className="flex items-baseline gap-1">
-                        <span className="text-5xl font-bold font-mono text-white tracking-tighter">{performancePct}%</span>
+                        <span className="text-5xl font-bold font-mono text-white tracking-tighter">{performanceScore}%</span>
                     </div>
                     <div className="mt-2 text-xs text-neutral-500 max-w-[140px] leading-relaxed">
                         Your biometrics indicate you are in a <span className={bioStateColor}>{bioState.toLowerCase()}</span> state.
@@ -123,7 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, 
         </div>
       </Card>
 
-      {/* Metrics Grid - Distinct "Data Block" Style */}
+      {/* Metrics Grid */}
       <div className="grid grid-cols-2 gap-4">
         {/* Step Count Block */}
         <div className="relative bg-[#09090b] rounded-[22px] p-5 border-t-2 border-indigo-500/50 shadow-lg overflow-hidden group">
@@ -163,7 +137,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate, 
         </div>
       </div>
 
-      {/* Insight / Daily Briefing */}
+      {/* Insight */}
       <Card showArrow title="Daily Briefing" className="bg-neutral-900/40 border border-neutral-800/30 backdrop-blur-sm">
         <div className="flex items-start gap-4">
             <div className={`mt-1 p-2 rounded-lg ${insightLoading ? 'animate-pulse bg-neutral-800' : 'bg-neutral-800/50'}`}>
